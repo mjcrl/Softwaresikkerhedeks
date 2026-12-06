@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-scan:
+    name: Unit tests and third-party dependency scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: UnitTests - WebGoat.NET/WebGoat.NET.Tests/UnitTests.cs
+        run: dotnet test WebGoat.NET/WebGoat.NET.sln
+
+      - name: Scan third-party NuGet dependencies
+        run: dotnet package list --project WebGoat.NET/WebGoat.NET/WebGoat.NET.csproj --vulnerable --include-transitive
+
+  codeql:
+    name: CodeQL SAST analysis
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          build-mode: manual
+          queries: security-extended
+
+      - name: Restore dependencies for CodeQL
+        run: dotnet restore WebGoat.NET/WebGoat.NET.sln
+
+      - name: Build solution for CodeQL
+        run: dotnet build WebGoat.NET/WebGoat.NET.sln --no-restore --no-incremental
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
